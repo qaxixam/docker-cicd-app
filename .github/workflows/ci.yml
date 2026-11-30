@@ -24,15 +24,35 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/qaxixam/docker-cicd-app
-
     steps:
       - uses: actions/checkout@v7
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - run: docker build -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
+      - run: docker push --all-tags $IMAGE
 
+  deploy:
+    needs: build
+    runs-on: self-hosted
+    permissions:
+      packages: read
+    env:
+      IMAGE: ghcr.io/qaxixam/docker-cicd-app:${{ github.sha }}
+    steps:
       - name: GHCR mein login
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
-      - name: Image banao
-        run: docker build -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
+      - name: Nayi image download karo
+        run: docker pull $IMAGE
 
-      - name: Image push karo
-        run: docker push --all-tags $IMAGE
+      - name: Purana container hatao, naya chalao
+        run: |
+          docker rm -f myapp || true
+          docker run -d --name myapp --restart unless-stopped -p 3000:3000 $IMAGE
+
+      - name: Check karo app zinda hai
+        run: curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://localhost:3000/health
+
+      - name: Safai
+        run: |
+          docker image prune -af
+          docker logout ghcr.io
